@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>E-Commerce App</title>
+
+<style>
+
+/* BACKGROUND */
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #333;
+}
+
+/* HEADER */
+.header {
+    text-align: center;
+    padding: 20px;
+    font-size: 24px;
+    color: white;
+    font-weight: bold;
+}
+
+/* GRID LAYOUT */
+.container {
+    width: 90%;
+    margin: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+/* CARD STYLE */
+.section {
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(12px);
+    padding: 20px;
+    border-radius: 15px;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+    color: white;
+}
+
+/* FULL WIDTH SECTION */
+.full {
+    grid-column: span 2;
+}
+
+/* INPUT */
+input {
+    width: 90%;
+    padding: 10px;
+    margin: 6px 0;
+    border: none;
+    border-radius: 8px;
+    outline: none;
+}
+
+/* BUTTON */
+button {
+    padding: 10px 15px;
+    border: none;
+    border-radius: 8px;
+    background: #00c6ff;
+    color: white;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+button:hover {
+    background: #0072ff;
+}
+
+/* PRODUCT CARD */
+.product {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.2);
+}
+
+/* CART ITEM */
+.cart-item {
+    background: rgba(255,255,255,0.25);
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 10px;
+    display: flex;
+    justify-content: space-between;
+}
+
+/* PAYMENT BOX */
+.pay-box {
+    display: inline-block;
+    padding: 10px;
+    margin: 5px;
+    border-radius: 8px;
+    border: 2px solid white;
+    cursor: pointer;
+}
+
+.selected {
+    background: #00ffcc;
+    color: black;
+}
+
+/* MODAL */
+#paymentModal {
+    display:none;
+    position:fixed;
+    top:0;left:0;
+    width:100%;height:100%;
+    background:rgba(0,0,0,0.7);
+    justify-content:center;
+    align-items:center;
+}
+
+.modal-box {
+    background:white;
+    padding:20px;
+    width:300px;
+    border-radius:12px;
+    text-align:center;
+    color:black;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="header">E-Commerce App</div>
+
+<div class="container">
+
+<!-- REGISTER -->
+<div class="section">
+<h3>Register</h3>
+<input id="regUsername" placeholder="Username">
+<input id="regEmail" placeholder="Email">
+<input id="regPassword" placeholder="Password">
+<button onclick="register()">Register</button>
+</div>
+
+<!-- LOGIN -->
+<div class="section">
+<h3>Login</h3>
+<input id="loginUsername" placeholder="Username">
+<input id="loginPassword" placeholder="Password">
+<button onclick="login()">Login</button>
+</div>
+
+<!-- PRODUCTS -->
+<div class="section full">
+<h3>Products</h3>
+<div id="productList"></div>
+</div>
+
+<!-- CART -->
+<div class="section">
+<h3>Cart</h3>
+<button onclick="viewCart()">Refresh</button>
+<div id="cartList">Cart is empty</div>
+</div>
+
+<!-- PAYMENT -->
+<div class="section">
+<h3>Payment</h3>
+
+<div class="pay-box" onclick="selectMethod(event,'GPay')">GPay</div>
+<div class="pay-box" onclick="selectMethod(event,'UPI')">UPI</div>
+
+<br><br>
+
+<button onclick="pay()">Pay Now</button>
+<p id="result"></p>
+
+</div>
+
+</div>
+
+<!-- MODAL -->
+<div id="paymentModal">
+<div class="modal-box">
+
+<h3>Payment</h3>
+<p id="payAmount"></p>
+
+<div id="step1">
+<input id="upiInput" placeholder="Enter UPI"><br><br>
+<button onclick="nextStep()">Next</button>
+</div>
+
+<div id="step2" style="display:none;">
+<input type="password" id="pin" placeholder="Enter PIN"><br><br>
+<button onclick="processPayment()">Pay</button>
+</div>
+
+<div id="step3" style="display:none;">
+<p>Processing...</p>
+</div>
+
+<div id="step4" style="display:none;">
+<h3 style="color:green;">Success</h3>
+<button onclick="closeModal()">Close</button>
+</div>
+
+</div>
+</div>
+
+<script>
+
+let totalAmount = 0;
+let selectedMethod = "";
+
+// REGISTER
+function register() {
+fetch("http://localhost:8080/auth/register", {
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+username:regUsername.value,
+email:regEmail.value,
+password:regPassword.value
+})
+}).then(()=>alert("Registered"));
+}
+
+// LOGIN
+function login() {
+fetch("http://localhost:8080/auth/login", {
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+username:loginUsername.value,
+password:loginPassword.value
+})
+}).then(()=>alert("Login success"));
+}
+
+// PRODUCTS
+function loadProducts() {
+fetch("http://localhost:8080/products")
+.then(res=>res.json())
+.then(data=>{
+let out="";
+data.forEach(p=>{
+out+=`
+<div class="product">
+<span>${p.name} - ₹${p.price}</span>
+<button onclick="addToCart(${p.id})">Add</button>
+</div>`;
+});
+productList.innerHTML=out;
+});
+}
+
+// ADD CART
+function addToCart(id) {
+fetch("http://localhost:8080/cart", {
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({
+cartId:1,
+productId:id,
+quantity:1
+})
+}).then(()=>{ alert("Added"); viewCart(); });
+}
+
+// VIEW CART
+function viewCart() {
+fetch("http://localhost:8080/cart/1")
+.then(res=>res.json())
+.then(data=>{
+let out="";
+totalAmount=0;
+
+if(data.length===0){
+out="Cart is empty";
+}else{
+data.forEach((item,index)=>{
+out+=`
+<div class="cart-item">
+<span>${item}</span>
+<button onclick="removeItem(${index+1})">X</button>
+</div>`;
+let val=parseFloat(item.split("Total: ")[1]);
+totalAmount+=val;
+});
+out+=`<h4>Total: ₹${totalAmount}</h4>`;
+}
+
+cartList.innerHTML=out;
+});
+}
+
+// REMOVE
+function removeItem(id){
+fetch("http://localhost:8080/cart/"+id,{method:"DELETE"})
+.then(()=>viewCart());
+}
+
+// PAYMENT
+function selectMethod(e,m){
+selectedMethod=m;
+document.querySelectorAll(".pay-box").forEach(b=>b.classList.remove("selected"));
+e.currentTarget.classList.add("selected");
+}
+
+function pay(){
+if(!selectedMethod){ alert("Select method"); return; }
+paymentModal.style.display="flex";
+payAmount.innerText="Pay ₹"+totalAmount;
+}
+
+function nextStep(){
+step1.style.display="none";
+step2.style.display="block";
+}
+
+function processPayment(){
+step2.style.display="none";
+step3.style.display="block";
+
+setTimeout(()=>{
+step3.style.display="none";
+step4.style.display="block";
+},2000);
+}
+
+function closeModal(){
+paymentModal.style.display="none";
+result.innerText="Order Confirmed via "+selectedMethod;
+}
+
+window.onload=loadProducts;
+
+</script>
+
+</body>
+</html>
